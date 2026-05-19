@@ -14,6 +14,8 @@ import { readAllCommands, type DiscordCommand } from "./commands.js"
 
 type ClientWithCommands = Client & { Commands: Map<string, DiscordCommand> }
 
+export const STREAM_ANNOUNCEMENT_COOLDOWN_MS = 30 * 60 * 1000
+
 function ensureEnvVars() {
   if (
     process.env.DISCORD_TOKEN === undefined ||
@@ -115,11 +117,14 @@ function onInteraction(clientWithCommands: ClientWithCommands) {
   }
 }
 
-function onStreamOnline(
+export function onStreamOnline(
   announcementsChannelId: string,
   client: Client,
   streamAnnouncementsRoleId: string,
+  now = Date.now,
 ) {
+  let lastStreamAnnouncementAt: number | undefined
+
   return async (title: string | null) => {
     console.log("Stream went online:", title)
     const channelId = announcementsChannelId
@@ -129,6 +134,23 @@ function onStreamOnline(
       return
     }
     if (channel.isTextBased()) {
+      const nowMs = now()
+      if (
+        lastStreamAnnouncementAt !== undefined &&
+        nowMs - lastStreamAnnouncementAt < STREAM_ANNOUNCEMENT_COOLDOWN_MS
+      ) {
+        const secondsRemaining = Math.ceil(
+          (STREAM_ANNOUNCEMENT_COOLDOWN_MS -
+            (nowMs - lastStreamAnnouncementAt)) /
+            1000,
+        )
+        console.log(
+          `Skipping stream announcement because it is still on cooldown for ${secondsRemaining} second(s).`,
+        )
+        return
+      }
+
+      lastStreamAnnouncementAt = nowMs
       const tag = roleMention(streamAnnouncementsRoleId)
       let message = `${tag} Adam just went live! <https://twitch.tv/AdamLearnsLive>`
       if (title !== null) {
