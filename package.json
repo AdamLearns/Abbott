@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.21.0",
   "scripts": {
     "docker:up": "docker compose -f ./docker-compose-adam-dev.yml up --no-attach db",
     "docker:web": "docker compose -f ./docker-compose-adam-dev.yml up abbott-web --no-attach db",
