@@ -17,9 +17,9 @@ import {
 } from "vitest"
 
 import { CommandContext } from "../commands/CommandContext.js"
+import type { CommandData } from "../commands/CommandData.js"
 import { InMemoryCommands } from "../commands/InMemoryCommands.js"
 import { Bot } from "../twitch/Bot.js"
-import type { CommandData } from "../commands/CommandData.js"
 
 let bot: Bot
 let storageLayer: BotStorageLayer
@@ -109,6 +109,41 @@ vi.mock("@twurple/chat", async () => {
 function createMockContext(): CommandContext {
   return new CommandContext(bot, {} as ChatMessage)
 }
+
+describe("great job chat response", () => {
+  const response = "You're doing a great job, Adam. MrDestructoid"
+
+  test.each([
+    ["viewer", "Hey, GrEaT JoB today!", 0.49, true],
+    ["viewer", "great job!", 0.5, false],
+    ["viewer", "hello", 0, false],
+    ["fake", response, 0, false],
+  ] as const)(
+    "handles %s saying %s with roll %s",
+    async (userId, text, roll, shouldRespond) => {
+      const chat = vi.mocked(ChatClient).mock.results.at(-1)
+        ?.value as ChatClient
+      const listener = vi.mocked(chat.onMessage).mock.calls[0]?.[0]
+      const saySpy = vi.spyOn(chat, "say")
+      assert(listener)
+      const random = vi.spyOn(Math, "random").mockReturnValue(roll)
+      try {
+        // Twurple types listeners as synchronous, but our handler is async.
+        // eslint-disable-next-line @typescript-eslint/await-thenable, @typescript-eslint/no-confusing-void-expression
+        await listener("channel", userId, text, {
+          userInfo: { userId },
+        } as ChatMessage)
+        if (shouldRespond) {
+          expect(saySpy).toHaveBeenCalledWith("!madeup@", response)
+        } else {
+          expect(saySpy).not.toHaveBeenCalled()
+        }
+      } finally {
+        random.mockRestore()
+      }
+    },
+  )
+})
 
 // Make a CommandData out of params where the name doesn't matter
 function makeCommandData(params: string[]): CommandData {

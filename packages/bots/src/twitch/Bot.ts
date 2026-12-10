@@ -378,6 +378,14 @@ get-tokens.ts.`,
     text: string,
     msg: ChatMessage,
   ) => {
+    if (msg.userInfo.userId === this.twitchId) {
+      return
+    }
+
     await this.processPotentialCommand(user, text, msg)
+
+    if (text.toLowerCase().includes("great job") && Math.random() < 0.5) {
+      await this.say("You're doing a great job, Adam. MrDestructoid")
+    }
   }
 }
